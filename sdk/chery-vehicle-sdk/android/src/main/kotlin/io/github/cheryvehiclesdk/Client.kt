@@ -26,16 +26,16 @@ class NativeHTTPTransport: HTTPTransport {
     }
 }
 /** Synchronous serialized API. Call on a worker thread (e.g. Dispatchers.IO), never the UI thread. */
-class CheryClient(config: Config,private val transport: HTTPTransport=NativeHTTPTransport(),private val timeoutMillis: Int=20000,private val beforeSubmit: ((CommandTicket) -> Unit)?=null) {
+class CheryClient(config: Config,private val transport: HTTPTransport=NativeHTTPTransport(),private val timeoutMillis: Int=20000,private val beforeSubmit: ((CommandTicket) -> Unit)?=null,private val loginChannel: CheryLoginChannel=CheryLoginChannel.APP) {
     private val config=Config.fromJson(config.values.toString())
-    private var session=Session()
+    private var session=Session().also { it.authChannel=if(loginChannel==CheryLoginChannel.APP) null else loginChannel.wireValue }
     private var controlCredential=""
     private var lastSeq=0L
     private var stspClient: STSP?=null
     private fun stsp(path: String,vin: String,extra: JSONObject=JSONObject(),ticket: CommandTicket?=null): Any? {ensureSDK();val service=stspClient ?: STSP(config.values.optJSONObject("stsp") ?: throw CheryException("unsupported")).also {stspClient=it};return service.read(path,vin,session.sdk.optString("sdk_token"),session.sdk.optString("stspUserId"),session.deviceId,{url,h,b->http("POST",url,h,b)},extra,ticket)}
     private val key=Base64.getDecoder().decode(config.get("app_body_key_base64"))
     init { require(timeoutMillis>0 && key.size in listOf(16,24,32)); listOf("auth_base","bff_base","ntsp_base").forEach { val u=URL(config.get(it)); require(u.protocol=="https" && u.host.isNotEmpty() && u.query==null && u.ref==null) } }
-    @Synchronized fun importSession(value: Session) { session=Session.fromJson(value.toJson()); controlCredential=""; stspClient=null }
+    @Synchronized fun importSession(value: Session) { if((value.authChannel ?: "app")!=loginChannel.wireValue) throw CheryException("authentication"); session=Session.fromJson(value.toJson()); session.authChannel=if(loginChannel==CheryLoginChannel.APP) null else loginChannel.wireValue; controlCredential=""; stspClient=null }
     @Synchronized fun exportSession(): Session = Session.fromJson(session.toJson())
     @Synchronized fun clearSession() { session=Session(); controlCredential=""; stspClient=null }
     private fun expired(value: Any?): Boolean {
