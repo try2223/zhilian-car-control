@@ -25,6 +25,9 @@ enum class SliderPresentation { LIGHTWEIGHT, OFFICIAL }
 
 /** Manual slider page. Completion does not send an SMS. Call on the UI thread. */
 object SliderCaptchaDialog {
+    /** Optional prewarm hook called before a slider session starts. The slider UI keeps no prepared state. */
+    @JvmStatic fun prepare(activity: Activity) { }
+    @JvmStatic fun clearPrepared() { }
     fun show(activity: Activity, session: SliderSession, completion: (Result<SliderSession>) -> Unit): Dialog =
         show(activity, session, SliderPresentation.LIGHTWEIGHT, completion)
 
