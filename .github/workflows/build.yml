@@ -20,25 +20,39 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Locate preinstalled Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK" > android/local.properties
+          echo "ANDROID_SDK=$SDK"
+          ls "$SDK/platforms" | tail -5
 
       - name: Gradle build (debug, installable)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug :watch:assembleDebug
+          set +e
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug :watch:assembleDebug > gradle.log 2>&1
+          S=$?
+          grep -nE "^(e:|FAILURE|\* What went wrong|> Task .*FAILED)" gradle.log | head -40
+          tail -60 gradle.log
+          exit $S
 
       - name: Collect APKs
+        if: always()
         run: |
           mkdir -p out
           find android -path '*/outputs/apk/*' -name '*.apk' -exec cp -v {} out/ \;
           ls -lh out
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: android-apk
-          path: out/*.apk
-          if-no-files-found: error
+          path: |
+            out/*.apk
+            android/gradle.log
+          if-no-files-found: warn
 
   ios:
     name: iOS unsigned
@@ -46,31 +60,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Release (云端版, 无 BLE)
+      - name: Build Release (云端版)
         run: |
-          set -o pipefail
+          set +e
           xcodebuild -project CheryControl.xcodeproj \
             -scheme CheryControl -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build-release \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee xcodebuild-release.log | tail -80
+            build > xcodebuild-release.log 2>&1
+          S=$?
+          grep -nE "error: |warning: .*unused" xcodebuild-release.log | head -40
+          tail -30 xcodebuild-release.log
+          exit $S
 
-      - name: Build Debug (含 BLE 钥匙)
+      - name: Build Debug (含 BLE)
         run: |
-          set -o pipefail
+          set +e
           xcodebuild -project CheryControl.xcodeproj \
             -scheme CheryControl -configuration Debug \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build-debug \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee xcodebuild-debug.log | tail -80
+            build > xcodebuild-debug.log 2>&1
+          S=$?
+          grep -nE "error: " xcodebuild-debug.log | head -40
+          tail -30 xcodebuild-debug.log
+          exit $S
 
       - name: Package unsigned IPA
         run: |
           set -e
           for cfg in Release Debug; do
-            APP=$(find "build-$(echo $cfg | tr A-Z a-z)/Build/Products/${cfg}-iphoneos" -maxdepth 1 -name 'CheryControl.app' | head -1)
+            lower=$(echo "$cfg" | tr 'A-Z' 'a-z')
+            APP=$(find "build-$lower/Build/Products/${cfg}-iphoneos" -maxdepth 1 -name 'CheryControl.app' | head -1)
             test -n "$APP"
             rm -rf Payload && mkdir -p Payload
             cp -R "$APP" Payload/
@@ -80,10 +103,11 @@ jobs:
           done
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ios-unsigned
           path: |
             CheryControl-*.ipa
             CheryControl-*.app.zip
             xcodebuild-*.log
-          if-no-files-found: error
+          if-no-files-found: warn
