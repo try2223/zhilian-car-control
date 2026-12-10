@@ -17,7 +17,7 @@ val syncShared by tasks.registering(Sync::class) {
     from("../app/src/main/java") {
         include("**/VehicleService.kt", "**/QQVehicleService.kt", "**/VehicleGateway.kt", "**/ZhiyunVehicleService.kt",
             "**/ConfiguredControl.kt", "**/VehicleData.kt", "**/VehiclePresentation.kt", "**/VehicleWindows.kt", "**/VehicleTelemetry.kt", "**/StatefulControl.kt", "**/WidgetToggle.kt", "**/VehicleLocation.kt", "**/VehicleExecution.kt", "**/SecureStore.kt", "**/CredentialStore.kt", "**/DiagnosticTransport.kt",
-            "**/DiagnosticLog.kt", "**/LoginDiagnostics.kt", "**/AppUpdateProtocol.kt", "**/UpdateFeedback.kt", "**/SmsCooldown.kt", "**/SmsFailurePolicy.kt")
+            "**/DiagnosticLog.kt", "**/LoginDiagnostics.kt", "**/AppUpdateProtocol.kt", "**/UpdateFeedback.kt", "**/SmsCooldown.kt", "**/SmsFailurePolicy.kt", "**/STSPFeatureOptions.kt", "**/CheryLoginSettings.kt")
     }
     into(layout.buildDirectory.dir("generated/shared"))
 }
